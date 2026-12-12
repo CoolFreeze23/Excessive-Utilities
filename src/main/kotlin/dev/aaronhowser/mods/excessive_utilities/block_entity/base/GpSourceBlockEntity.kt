@@ -41,10 +41,12 @@ abstract class GpSourceBlockEntity(
 
 	protected open fun serverTick(level: ServerLevel) {
 		val owner = ownerUuid ?: return
+		val grid = GridPowerHandler.get(level).getPlayerGrid(owner)
 
 		if (gpGeneration.isStillValid() && gpGeneration.getAmount() > 0) {
-			val grid = GridPowerHandler.get(level).getPlayerGrid(owner)
 			grid.addProducer(gpGeneration)
+		} else {
+			grid.removeProducer(gpGeneration)
 		}
 	}
 

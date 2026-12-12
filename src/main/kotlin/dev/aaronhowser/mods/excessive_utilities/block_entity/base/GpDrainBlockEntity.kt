@@ -51,10 +51,12 @@ abstract class GpDrainBlockEntity(
 
 	protected open fun serverTick(level: ServerLevel) {
 		val owner = ownerUuid ?: return
+		val grid = GridPowerHandler.get(level).getPlayerGrid(owner)
 
 		if (gpUsage.isStillValid() && gpUsage.getAmount() > 0) {
-			val grid = GridPowerHandler.get(level).getPlayerGrid(owner)
 			grid.addConsumer(gpUsage)
+		} else {
+			grid.removeConsumer(gpUsage)
 		}
 	}
 
