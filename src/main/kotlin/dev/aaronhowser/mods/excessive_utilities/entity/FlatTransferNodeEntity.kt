@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.*
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
@@ -172,10 +173,11 @@ class FlatTransferNodeEntity(
 		var amountToMove = ServerConfig.CONFIG.flatItemTransferNodeSpeed.get()
 
 		for (i in 0 until source.slots) {
+			if (amountToMove <= 0) return
 			val simPull = source.extractItem(i, amountToMove, true)
 			if (simPull.isEmpty) continue
 
-			val stackToMove = simPull.copy()
+			val stackToMove = simPull.copyWithCount(minOf(amountToMove, simPull.count))
 
 			val simulatedResult = ItemHandlerHelper.insertItemStacked(target, stackToMove, true)
 			val amountAccepted = stackToMove.count - simulatedResult.count
@@ -185,11 +187,21 @@ class FlatTransferNodeEntity(
 				if (extracted.isEmpty) continue
 
 				val extractedCount = extracted.count
-				val remainder = ItemHandlerHelper.insertItemStacked(target, extracted, false)
-				val amountInserted = extractedCount - remainder.count
+				val amountInserted = if (ItemStack.isSameItemSameComponents(stackToMove, extracted)) {
+					val offered = minOf(amountAccepted, extractedCount)
+					val offer = if (offered == extractedCount) extracted else extracted.copyWithCount(offered)
+					val rejected = ItemHandlerHelper.insertItemStacked(target, offer, false)
+					(offered - rejected.count).coerceIn(0, offered)
+				} else 0
+				val remainder = if (amountInserted == extractedCount) ItemStack.EMPTY else extracted.copyWithCount(extractedCount - amountInserted)
 
 				if (!remainder.isEmpty) {
-					source.insertItem(i, remainder, false)
+					val unreturned = source.insertItem(i, remainder, false)
+					if (!unreturned.isEmpty) {
+						val dropPos = getDropPosition()
+						val itemEntity = ItemEntity(level, dropPos.x, dropPos.y, dropPos.z, unreturned)
+						level.addFreshEntity(itemEntity)
+					}
 				}
 
 				amountToMove -= amountInserted
