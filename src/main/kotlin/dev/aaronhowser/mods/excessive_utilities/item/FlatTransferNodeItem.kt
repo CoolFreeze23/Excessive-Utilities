@@ -19,9 +19,8 @@ class FlatTransferNodeItem(
 			val pos = context.clickedPos
 
 			val node = FlatTransferNodeEntity.place(level, pos, direction, isItemNode)
-			val success = node != null
-
-			if (success) {
+			if (node != null) {
+				node.restoreFluid(context.itemInHand)
 				context.itemInHand.consume(1, context.player)
 				return InteractionResult.SUCCESS
 			}

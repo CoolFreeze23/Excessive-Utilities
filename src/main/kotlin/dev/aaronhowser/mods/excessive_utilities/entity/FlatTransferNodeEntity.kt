@@ -9,6 +9,7 @@ import dev.aaronhowser.mods.excessive_utilities.datagen.tag.ModItemTagsProvider
 import dev.aaronhowser.mods.excessive_utilities.item.FluidFilterItem
 import dev.aaronhowser.mods.excessive_utilities.item.ItemFilterItem
 import dev.aaronhowser.mods.excessive_utilities.menu.flat_transfer_node.FlatTransferNodeMenu
+import dev.aaronhowser.mods.excessive_utilities.registry.ModDataComponents
 import dev.aaronhowser.mods.excessive_utilities.registry.ModEntityTypes
 import dev.aaronhowser.mods.excessive_utilities.registry.ModItems
 import net.minecraft.commands.arguments.EntityAnchorArgument
@@ -31,6 +32,7 @@ import net.minecraft.world.phys.AABB
 import net.neoforged.neoforge.capabilities.Capabilities
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
 import net.neoforged.neoforge.fluids.FluidStack
+import net.neoforged.neoforge.fluids.SimpleFluidContent
 import net.neoforged.neoforge.fluids.capability.IFluidHandler
 import net.neoforged.neoforge.items.IItemHandler
 import net.neoforged.neoforge.items.ItemHandlerHelper
@@ -123,7 +125,9 @@ class FlatTransferNodeEntity(
 			ModItems.FLAT_TRANSFER_NODE_FLUIDS
 		}
 
-		return item.getDefaultInstance()
+		return item.getDefaultInstance().also { stack ->
+			if (!pendingFluid.isEmpty) stack.set(ModDataComponents.TANK, SimpleFluidContent.copyOf(pendingFluid))
+		}
 	}
 
 	override fun remove(reason: RemovalReason) {
@@ -137,6 +141,12 @@ class FlatTransferNodeEntity(
 		}
 
 		super.remove(reason)
+	}
+
+	private var pendingFluid = FluidStack.EMPTY
+
+	internal fun restoreFluid(stack: ItemStack) {
+		if (!isItemNode) pendingFluid = stack.get(ModDataComponents.TANK)?.copy() ?: FluidStack.EMPTY
 	}
 
 	private fun passesItemFilter(stack: ItemStack): Boolean {
@@ -158,22 +168,50 @@ class FlatTransferNodeEntity(
 		val target = targetFluidHandler ?: return
 
 		var amountToMove = ServerConfig.CONFIG.flatFluidTransferNodeSpeed.get()
+		if (amountToMove <= 0) return
+		if (!pendingFluid.isEmpty) {
+			// A filter can be changed while the destination is full or the node is carried.
+			if (!passesFluidFilter(pendingFluid)) return
+			val offer = pendingFluid.copyWithAmount(minOf(amountToMove, pendingFluid.amount))
+			val accepted = target.fill(offer, IFluidHandler.FluidAction.EXECUTE).coerceIn(0, offer.amount)
+			pendingFluid.shrink(accepted)
+			amountToMove -= accepted
+			if (!pendingFluid.isEmpty || amountToMove <= 0) return
+		}
 
 		for (i in 0 until source.tanks) {
 			val fluidToMove = source.getFluidInTank(i).copy()
 			if (fluidToMove.isEmpty || !passesFluidFilter(fluidToMove)) continue
 
-			val copy = fluidToMove.copyWithAmount(1000)
-			val splitCopy = copy.split(amountToMove)
+			val request = fluidToMove.copyWithAmount(minOf(fluidToMove.amount, amountToMove))
 
-			val simulatedResult = target.fill(splitCopy, IFluidHandler.FluidAction.SIMULATE)
+			val simFill = target.fill(request, IFluidHandler.FluidAction.SIMULATE).coerceAtMost(request.amount)
+			if (simFill <= 0) continue
 
-			if (simulatedResult != 0) {
-				val actualResult = target.fill(splitCopy, IFluidHandler.FluidAction.EXECUTE)
-				source.drain(actualResult, IFluidHandler.FluidAction.EXECUTE)
-				amountToMove -= actualResult
-				if (amountToMove <= 0) return
+			val simDrain = source.drain(request.copyWithAmount(simFill), IFluidHandler.FluidAction.SIMULATE)
+			if (simDrain.isEmpty || !FluidStack.isSameFluidSameComponents(request, simDrain)) continue
+
+			val requested = minOf(simFill, simDrain.amount)
+			val drained = source.drain(request.copyWithAmount(requested), IFluidHandler.FluidAction.EXECUTE)
+			if (drained.isEmpty) continue
+
+			// The live tank can differ from the simulation. Refund unexpected contents.
+			val filled = if (FluidStack.isSameFluidSameComponents(request, drained)) {
+				val offer = if (drained.amount > requested) drained.copyWithAmount(requested) else drained
+				target.fill(offer, IFluidHandler.FluidAction.EXECUTE).coerceIn(0, offer.amount)
+			} else 0
+			if (filled < drained.amount) {
+				val remainder = drained.copyWithAmount(drained.amount - filled)
+				val returned = source.fill(remainder, IFluidHandler.FluidAction.EXECUTE).coerceIn(0, remainder.amount)
+				// A drain-only tank may refuse the refund. Retain it before taking any more.
+				if (returned < remainder.amount) {
+					pendingFluid = remainder.copyWithAmount(remainder.amount - returned)
+					return
+				}
 			}
+
+			amountToMove -= filled
+			if (amountToMove <= 0) return
 		}
 	}
 
@@ -217,12 +255,14 @@ class FlatTransferNodeEntity(
 
 	override fun addAdditionalSaveData(compound: CompoundTag) {
 		compound.putBoolean(IS_ITEM_NODE_TAG, isItemNode)
+		if (!pendingFluid.isEmpty) compound.put(PENDING_FLUID_TAG, pendingFluid.save(registryAccess()))
 		compound.putString(AIMING_TAG, aiming.serializedName)
 		ContainerHelper.saveAllItems(compound, container.items, registryAccess())
 	}
 
 	override fun readAdditionalSaveData(compound: CompoundTag) {
 		isItemNode = compound.getBoolean(IS_ITEM_NODE_TAG)
+		pendingFluid = FluidStack.parseOptional(registryAccess(), compound.getCompound(PENDING_FLUID_TAG))
 		val directionString = compound.getString(AIMING_TAG)
 		aiming = Direction.byName(directionString) ?: Direction.NORTH
 		container.clearContent()
@@ -239,6 +279,7 @@ class FlatTransferNodeEntity(
 		val AIMING_DATA: EntityDataAccessor<Direction> =
 			SynchedEntityData.defineId(FlatTransferNodeEntity::class.java, EntityDataSerializers.DIRECTION)
 
+		private const val PENDING_FLUID_TAG = "PendingFluid"
 		const val IS_ITEM_NODE_TAG = "IsItemNode"
 		const val AIMING_TAG = "Aiming"
 
