@@ -1,0 +1,9 @@
+# Check the Trash Can’s filter before taking a stack from the menu
+
+The disposal slot could take an item that the installed filter rejected.
+
+It now checks the same filter before accepting the stack. An empty filter slot still lets ordinary items through, and a filter item won’t go into the disposal slot.
+
+*I used Gemini and Codex for the code and write-up.*
+
+[Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/84214a727deaff04b1866d2bc3615d84b252168e) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/trash-filter) · [All proposals](../../PROPOSALS.md)

@@ -1,0 +1,9 @@
+# Match drum hitboxes to the two model sizes
+
+All the drums used the large model and the same small hitbox. You could aim at the visible rim and click straight past it.
+
+Bedrockium and Demonically Gargantuan Drums now have a wider hitbox. Stone, Iron, Reinforced Large and Creative Drums use the smaller model. Fluid capacities stay the same.
+
+*I used Gemini and Codex for the code and write-up.*
+
+[Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/85982be9097632a0c510c9ba63436afb84a9d9ea) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/drum-shape) · [All proposals](../../PROPOSALS.md)
