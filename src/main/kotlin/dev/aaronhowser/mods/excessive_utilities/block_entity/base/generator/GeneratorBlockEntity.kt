@@ -9,6 +9,7 @@ import dev.aaronhowser.mods.aaron.misc.AaronExtensions.saveItems
 import dev.aaronhowser.mods.excessive_utilities.block.GeneratorBlock
 import dev.aaronhowser.mods.excessive_utilities.block_entity.base.GpDrainBlockEntity
 import dev.aaronhowser.mods.excessive_utilities.datagen.tag.ModItemTagsProvider
+import dev.aaronhowser.mods.excessive_utilities.handler.grid_power.GridPowerHandler
 import dev.aaronhowser.mods.excessive_utilities.handler.rainbow_generator.RainbowGeneratorHandler
 import dev.aaronhowser.mods.excessive_utilities.item.SpeedUpgradeItem
 import dev.aaronhowser.mods.excessive_utilities.menu.single_item_generator.SingleItemGeneratorMenu
@@ -82,11 +83,20 @@ abstract class GeneratorBlockEntity(
 		return itemStack.isItem(ModItemTagsProvider.SPEED_UPGRADES)
 	}
 
-	override fun getGpUsage(): Double {
-		if (burnTimeRemaining <= 0) return 0.0
+	private var activeUpgradeCost = 0.0
+	override fun getGpUsage(): Double = activeUpgradeCost
 
-		val amountUpgrades = container.getItem(GeneratorContainer.UPGRADE_SLOT).count
-		return SpeedUpgradeItem.getGpCost(amountUpgrades)
+	private fun hasUpgradePower(level: ServerLevel, cost: Double): Boolean {
+		val owner = ownerUuid ?: return true
+		if (cost <= 0.0) return true
+		val handler = GridPowerHandler.get(level)
+		val grid = handler.getPlayerGrid(owner)
+		val registered = gpUsage in grid.getConsumers()
+		// A changed cost must invalidate the cached grid total before checking the next burn.
+		if (registered && cost != activeUpgradeCost) grid.removeConsumer(gpUsage)
+		val power = handler.getGridPower(owner)
+		val additional = if (registered && cost == activeUpgradeCost) 0.0 else cost
+		return power.usage + additional <= power.capacity
 	}
 
 	protected open val containerData: ContainerData =
@@ -136,7 +146,6 @@ abstract class GeneratorBlockEntity(
 	}
 
 	override fun serverTick(level: ServerLevel) {
-		super.serverTick(level)
 		generatedEnergyLastTick = 0
 
 		if (!addedToNetwork || level.gameTime % 20 == 0L) {
@@ -148,13 +157,12 @@ abstract class GeneratorBlockEntity(
 
 		val wasLit = blockState.getValue(GeneratorBlock.LIT)
 
-		if (container.getSpeed() > 1 && isOverloaded()) {
-			if (energyPushed) setChanged()
-			changeLitState(level, wasLit, false)
-			return
-		}
-
-		var processingTicksRemaining = container.getSpeed().coerceAtLeast(1)
+		val speed = container.getSpeed().coerceAtLeast(1)
+		val hasSpace = energyStorage.energyStored < energyStorage.maxEnergyStored
+		val cost = if (speed > 1 && hasSpace) SpeedUpgradeItem.getGpCost(speed - 1) else 0.0
+		// Check before tryStartBurning consumes fuel. An overclocked burn can start
+		// and end in the same tick, leaving no burn time to check on the next tick.
+		var processingTicksRemaining = if (hasSpace && hasUpgradePower(level, cost)) speed else 0
 		var success = false
 		var changed = energyPushed
 
@@ -196,6 +204,8 @@ abstract class GeneratorBlockEntity(
 			changed = true
 		}
 
+		activeUpgradeCost = if (success) cost else 0.0
+		super.serverTick(level)
 		changeLitState(level, wasLit, success)
 
 		if (changed) {
