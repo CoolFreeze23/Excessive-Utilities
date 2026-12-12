@@ -158,6 +158,7 @@ class EnderQuarryBlockEntity(
 
 	fun getUpgrades(removeInvalid: Boolean = true): Set<EnderQuarryUpgradeType> {
 		val level = level ?: return emptySet()
+		if (upgradePositions.isEmpty()) return emptySet()
 		val upgrades = mutableSetOf<EnderQuarryUpgradeType>()
 
 		val iterator = upgradePositions.iterator()
@@ -218,12 +219,15 @@ class EnderQuarryBlockEntity(
 
 	private var progressThroughBlock = 0.0
 	private var feProgress = 0.0
+	private var targetScansRemainingThisTick = 0
 
 	private fun progressMine(level: ServerLevel) {
 		if (level.hasNeighborSignal(blockPos)) {
 			updateStatus(level, StatusReason.REDSTONE_PAUSED)
 			return
 		}
+
+		targetScansRemainingThisTick = MAX_SCANS_PER_TICK
 
 		if (confirmTarget(level) == null) {
 			if (minBoundary != null && maxBoundary != null) {
@@ -235,6 +239,7 @@ class EnderQuarryBlockEntity(
 		}
 
 		val upgrades = getUpgrades()
+		val worldHole = EnderQuarryUpgradeType.WORLD_HOLE in upgrades
 		var fePerBlock = ServerConfig.CONFIG.enderQuarryFePerBlock.get()
 		for (upgrade in upgrades) {
 			fePerBlock *= upgrade.feMultiplierGetter.asDouble
@@ -253,7 +258,7 @@ class EnderQuarryBlockEntity(
 			EnderQuarryUpgradeType.SPEED_THREE in upgrades -> blocksPerTick *= ServerConfig.CONFIG.eqSpeedThreeSpeedMultiplier.get()
 		}
 
-		progressThroughBlock += blocksPerTick
+		progressThroughBlock = minOf(progressThroughBlock, 1.0) + blocksPerTick
 
 		while (progressThroughBlock >= 1.0 && targetPos != null) {
 			if (energyStorage.energyStored < fePerBlock) {
@@ -269,11 +274,17 @@ class EnderQuarryBlockEntity(
 				}
 			}
 
-			progressThroughBlock -= 1.0
+			val target = getMineableTarget(level, worldHole)
+			if (target == null) {
+				progressThroughBlock = minOf(progressThroughBlock, maxOf(1.0, blocksPerTick))
+				break
+			}
 
-			val target = targetPos ?: break
-			actuallyMineBlock(level, target)
-			advanceTargetPos(level)
+			if (!actuallyMineBlock(level, target, upgrades)) {
+				break
+			}
+
+			progressThroughBlock -= 1.0
 
 			feProgress += fePerBlock
 			val feToExtract = Mth.floor(feProgress)
@@ -281,6 +292,8 @@ class EnderQuarryBlockEntity(
 				energyStorage.extractEnergy(feToExtract, false)
 				feProgress -= feToExtract
 			}
+
+			advanceTargetPos(level, worldHole = worldHole)
 		}
 
 		pushOutItems(level, bufferContainer, bufferItemHandler)
@@ -297,23 +310,28 @@ class EnderQuarryBlockEntity(
 			if (!checkBoundaries(level)) {
 				trySetBoundaries(level)
 			}
-
-			advanceTargetPos(level)
 		}
 
 		return targetPos
 	}
 
-	private fun actuallyMineBlock(level: ServerLevel, target: BlockPos) {
-		if (!canMineBlock(level, target)) return
+	private fun getMineableTarget(level: ServerLevel, worldHole: Boolean): BlockPos? {
+		val target = targetPos ?: return null
+		if (canMineBlock(level, target, worldHole)) return target
 
-		val hasWorldHoleUpgrade = getUpgrades().contains(EnderQuarryUpgradeType.WORLD_HOLE)
+		if (!advanceTargetPos(level, worldHole = worldHole)) return null
+		return targetPos
+	}
+
+	private fun actuallyMineBlock(level: ServerLevel, target: BlockPos, upgrades: Set<EnderQuarryUpgradeType>): Boolean {
+		val hasWorldHoleUpgrade = EnderQuarryUpgradeType.WORLD_HOLE in upgrades
 		val targetState = level.getBlockState(target)
 		val discardDrops = hasWorldHoleUpgrade
 				&& ServerConfig.CONFIG.eqWorldHoleIgnoresBlacklist.get()
 				&& targetState.isBlock(ModBlockTagsProvider.ENDER_QUARRY_BLACKLIST)
 
-		val naturalDrops = if (discardDrops) emptyList() else gatherDrops(level, target)
+		val naturalDrops = if (discardDrops) emptyList() else gatherDrops(level, target, upgrades)
+		var replaced = false
 		val otherDrops = ItemCatcher.catchStacksDuring {
 			val replacementState = if (hasWorldHoleUpgrade) {
 				Blocks.AIR.defaultBlockState()
@@ -321,10 +339,11 @@ class EnderQuarryBlockEntity(
 				ServerConfig.CONFIG.enderQuarryReplacementBlock.defaultBlockState()
 			}
 
-			level.setBlock(target, replacementState, Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE)
+			replaced = level.setBlock(target, replacementState, Block.UPDATE_CLIENTS or Block.UPDATE_KNOWN_SHAPE)
 		}
 
-		if (discardDrops) return
+		if (!replaced) return false
+		if (discardDrops) return true
 
 		val allDrops = naturalDrops + otherDrops
 
@@ -332,46 +351,82 @@ class EnderQuarryBlockEntity(
 			val remainder = bufferContainer.addItem(drop)
 			if (!remainder.isEmpty) Block.popResource(level, blockPos, remainder)
 		}
+
+		return true
 	}
 
-	private fun gatherDrops(level: ServerLevel, target: BlockPos): List<ItemStack> {
-		val targetState = level.getBlockState(target)
+	private var cachedToolsInitialized = false
+	private var cachedToolSilkTouch = false
+	private var cachedToolFortuneLevel = 0
+	private var cachedPickaxe: ItemStack = ItemStack.EMPTY
+	private var cachedShovel: ItemStack = ItemStack.EMPTY
+	private var cachedAxe: ItemStack = ItemStack.EMPTY
 
-		var tool = Items.NETHERITE_PICKAXE.defaultInstance
-
-		if (targetState.requiresCorrectToolForDrops()) {
-			val shovel = Items.NETHERITE_SHOVEL.defaultInstance
-			if (shovel.isCorrectToolForDrops(targetState)) {
-				tool = shovel
-			} else {
-				val axe = Items.NETHERITE_AXE.defaultInstance
-				if (axe.isCorrectToolForDrops(targetState)) {
-					tool = axe
-				}
-			}
-		}
-
-		val upgrades = getUpgrades()
-		val enchantmentRegistry = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-
-		if (EnderQuarryUpgradeType.SILK_TOUCH in upgrades) {
-			tool.enchant(enchantmentRegistry.getHolderOrThrow(Enchantments.SILK_TOUCH), 1)
+	private fun updateCachedToolsIfNeeded(level: ServerLevel, upgrades: Set<EnderQuarryUpgradeType>) {
+		val hasSilkTouch = EnderQuarryUpgradeType.SILK_TOUCH in upgrades
+		val fortuneLevel = if (hasSilkTouch) {
+			0
 		} else {
-			val fortuneLevel = when {
+			when {
 				EnderQuarryUpgradeType.FORTUNE_THREE in upgrades -> 3
 				EnderQuarryUpgradeType.FORTUNE_TWO in upgrades -> 2
 				EnderQuarryUpgradeType.FORTUNE_ONE in upgrades -> 1
 				else -> 0
 			}
-
-			if (fortuneLevel > 0) {
-				tool.enchant(enchantmentRegistry.getHolderOrThrow(Enchantments.FORTUNE), fortuneLevel)
-			}
 		}
 
+		if (cachedToolsInitialized
+			&& cachedToolSilkTouch == hasSilkTouch
+			&& cachedToolFortuneLevel == fortuneLevel
+		) {
+			return
+		}
+
+		val enchantmentRegistry = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+
+		val pickaxe = Items.NETHERITE_PICKAXE.defaultInstance
+		val shovel = Items.NETHERITE_SHOVEL.defaultInstance
+		val axe = Items.NETHERITE_AXE.defaultInstance
+
+		if (hasSilkTouch) {
+			val silkTouchHolder = enchantmentRegistry.getHolderOrThrow(Enchantments.SILK_TOUCH)
+			pickaxe.enchant(silkTouchHolder, 1)
+			shovel.enchant(silkTouchHolder, 1)
+			axe.enchant(silkTouchHolder, 1)
+		} else if (fortuneLevel > 0) {
+			val fortuneHolder = enchantmentRegistry.getHolderOrThrow(Enchantments.FORTUNE)
+			pickaxe.enchant(fortuneHolder, fortuneLevel)
+			shovel.enchant(fortuneHolder, fortuneLevel)
+			axe.enchant(fortuneHolder, fortuneLevel)
+		}
+
+		cachedPickaxe = pickaxe
+		cachedShovel = shovel
+		cachedAxe = axe
+		cachedToolSilkTouch = hasSilkTouch
+		cachedToolFortuneLevel = fortuneLevel
+		cachedToolsInitialized = true
+	}
+
+	private fun gatherDrops(level: ServerLevel, target: BlockPos, upgrades: Set<EnderQuarryUpgradeType>): List<ItemStack> {
+		updateCachedToolsIfNeeded(level, upgrades)
+
+		val targetState = level.getBlockState(target)
+
+		val tool = if (!targetState.requiresCorrectToolForDrops()) {
+			cachedPickaxe
+		} else if (cachedShovel.isCorrectToolForDrops(targetState)) {
+			cachedShovel
+		} else if (cachedAxe.isCorrectToolForDrops(targetState)) {
+			cachedAxe
+		} else {
+			cachedPickaxe
+		}
+
+		// Loot hooks can mutate the tool stack.
 		val lootParams = LootParams.Builder(level)
 			.withParameter(LootContextParams.ORIGIN, target.center)
-			.withParameter(LootContextParams.TOOL, tool)
+			.withParameter(LootContextParams.TOOL, tool.copy())
 			.withParameter(LootContextParams.BLOCK_STATE, targetState)
 			.withOptionalParameter(LootContextParams.THIS_ENTITY, fakePlayer?.get())
 			.withOptionalParameter(LootContextParams.BLOCK_ENTITY, level.getBlockEntity(target))
@@ -382,8 +437,7 @@ class EnderQuarryBlockEntity(
 	/**
 	 * @return true if the Quarry should try to mine the block, false if it should skip it and move on to the next one
 	 */
-	private fun canMineBlock(level: ServerLevel, target: BlockPos): Boolean {
-		val hasWorldHoleUpgrade = getUpgrades().contains(EnderQuarryUpgradeType.WORLD_HOLE)
+	private fun canMineBlock(level: ServerLevel, target: BlockPos, hasWorldHoleUpgrade: Boolean): Boolean {
 		val state = level.getBlockState(target)
 		val ignoresBlacklist = hasWorldHoleUpgrade
 				&& ServerConfig.CONFIG.eqWorldHoleIgnoresBlacklist.get()
@@ -406,38 +460,45 @@ class EnderQuarryBlockEntity(
 	// +Z, go back to minBoundary + 1 X
 	// Repeat until maxBoundary - 1 Z, then +X until maxBoundary - 1 X
 	// Then go down one Y and repeat the whole process until minBuildHeight is reached
-	private fun advanceTargetPos(level: ServerLevel) {
-		val currentTarget = targetPos ?: return
-		val min = minBoundary ?: return
-		val max = maxBoundary ?: return
-
-		fun getNextPos(currentPos: BlockPos): BlockPos? {
-			return when {
-				currentPos.x < max.x - 1 ->
-					currentPos.offset(1, 0, 0)
-
-				currentPos.z < max.z - 1 ->
-					BlockPos(min.x + 1, currentPos.y, currentPos.z + 1)
-
-				currentPos.y > level.minBuildHeight + 1 ->
-					BlockPos(min.x + 1, currentPos.y - 1, min.z + 1)
-
-				else -> null
+	private fun advanceTargetPos(
+		level: ServerLevel,
+		includeCurrent: Boolean = false,
+		worldHole: Boolean = EnderQuarryUpgradeType.WORLD_HOLE in getUpgrades()
+	): Boolean {
+		val pos = targetPos?.mutable() ?: return false
+		val min = minBoundary ?: return false
+		val max = maxBoundary ?: return false
+		val firstX = min.x + 1
+		val firstZ = min.z + 1
+		if (firstX >= max.x || firstZ >= max.z) {
+			targetPos = null
+			return false
+		}
+		var examineThis = includeCurrent
+		while (true) {
+			if (!examineThis) {
+				when {
+					pos.x < max.x - 1 -> pos.move(Direction.EAST)
+					pos.z < max.z - 1 -> pos.set(firstX, pos.y, pos.z + 1)
+					pos.y > level.minBuildHeight -> pos.set(firstX, pos.y - 1, firstZ)
+					else -> {
+						targetPos = null
+						return false
+					}
+				}
+			}
+			examineThis = false
+			if (targetScansRemainingThisTick <= 0) {
+				// Preserve the first unchecked position across ticks.
+				targetPos = pos.immutable()
+				return false
+			}
+			targetScansRemainingThisTick--
+			if (canMineBlock(level, pos, worldHole)) {
+				targetPos = pos.immutable()
+				return true
 			}
 		}
-
-		var nextPos = getNextPos(currentTarget)
-
-		while (nextPos != null) {
-			if (canMineBlock(level, nextPos)) {
-				targetPos = nextPos
-				return
-			}
-
-			nextPos = getNextPos(nextPos)
-		}
-
-		targetPos = null
 	}
 
 	private fun checkBoundaries(level: ServerLevel): Boolean {
@@ -504,6 +565,11 @@ class EnderQuarryBlockEntity(
 	}
 
 	fun trySetBoundaries(level: ServerLevel) {
+		if (fakePlayer?.get() == null) initFakePlayer()
+		if (targetScansRemainingThisTick <= 0) {
+			targetScansRemainingThisTick = MAX_SCANS_PER_TICK
+		}
+
 		val horizontals = Direction.Plane.HORIZONTAL
 
 		for (dir in horizontals) {
@@ -626,7 +692,7 @@ class EnderQuarryBlockEntity(
 		maxBoundary = max
 
 		targetPos = min.offset(1, 0, 1)
-		advanceTargetPos(level)
+		advanceTargetPos(level, includeCurrent = true)
 
 		boundaryType = BoundaryType.FENCE
 
@@ -689,7 +755,7 @@ class EnderQuarryBlockEntity(
 
 		targetPos = min.offset(1, 0, 1)
 
-		advanceTargetPos(level)
+		advanceTargetPos(level, includeCurrent = true)
 		boundaryType = BoundaryType.MARKER
 
 		return true
@@ -771,6 +837,8 @@ class EnderQuarryBlockEntity(
 		if (tag.hasUUID(FAKE_PLAYER_UUID_NBT)) {
 			fakePlayerUuid = tag.getUUID(FAKE_PLAYER_UUID_NBT)
 		}
+
+		cachedToolsInitialized = false
 	}
 
 	companion object {
@@ -781,6 +849,8 @@ class EnderQuarryBlockEntity(
 		const val BOUNDARY_TYPE_NBT = "BoundaryType"
 		const val UPGRADE_POSITIONS_NBT = "UpgradePositions"
 		const val FAKE_PLAYER_UUID_NBT = "FakePlayerUuid"
+
+		const val MAX_SCANS_PER_TICK = 4096
 
 		fun tick(
 			level: Level,
