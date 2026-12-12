@@ -4,6 +4,8 @@ Right-clicking a cabinet printed a bare number in chat. Checking a few in a row 
 
 The action bar now shows the item, count and capacity together. Empty cabinets show how much they'll hold.
 
+![Before — Chat showed a number without the item name. After — The hotbar shows the item, count and capacity.](../images/cabinet-status.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/50462f0337f28b9e0199be1321305919b7c7e8fb) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/cabinet-status) · [All proposals](../../PROPOSALS.md)

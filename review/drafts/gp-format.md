@@ -4,6 +4,8 @@ Some grid entries printed raw decimals while others used a different precision.
 
 A shared formatter keeps up to two decimal places and uses the existing translated position text. A whole number should still read as a whole number.
 
+![Before — GP entries used different decimal precision. After — One formatter keeps up to two decimal places.](../images/gp-format.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/18f267031e5e5b2b918d65e302bcbeb19c21a878) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/gp-format) · [All proposals](../../PROPOSALS.md)

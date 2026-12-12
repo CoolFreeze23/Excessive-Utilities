@@ -4,6 +4,8 @@ Looking at a transfer node or generator didn't bring up the GP readout. Some mac
 
 The held-item list now follows the block list, with extra entries for things like the Eye of Redstone and speed upgrades.
 
+![Before — Nodes and generators could miss the GP display. After — The HUD also recognizes these machines.](../images/gp-hud.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/f739e451566984fc0323ccc35de1298cb7b94ca5) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/gp-hud) · [All proposals](../../PROPOSALS.md)

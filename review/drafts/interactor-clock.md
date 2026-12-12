@@ -1,8 +1,10 @@
-# Carry the remaining cooldown into the next machine action
+# Keep the Mechanical User and Miner cooldown from going negative
 
-An upgraded Mechanical User or Miner could lose part of a tick every time its cooldown ran out.
+With enough speed upgrades, adding the base delay back could still leave the cooldown below zero. That let the deficit build up from one action to the next.
 
-The next cooldown now includes the overshoot, with a floor at zero. It keeps the configured delay without accumulating a long backlog.
+This keeps the existing timing calculation and stops the counter at zero.
+
+![Before — A reset could leave the cooldown below zero. After — The cooldown stops at zero after a reset.](../images/interactor-clock.png)
 
 *I used Gemini and Codex for the code and write-up.*
 

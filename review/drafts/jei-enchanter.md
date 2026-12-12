@@ -4,6 +4,8 @@ The bottom row started below the edge of the recipe panel, and the two labels co
 
 The panel is a little wider and taller now. FE per tick and duration each get their own space, with consistent number separators.
 
+![Before — The labels could overlap or run off the page. After — Power and time each have space in the panel.](../images/jei-enchanter.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/7e4e8e20f2c86e4a529c77cea855a6470e99a660) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/jei-enchanter) · [All proposals](../../PROPOSALS.md)

@@ -1,8 +1,10 @@
 # Check Magmatic Generator inputs against loaded fuel recipes
 
-The fluid input could accept something the generator couldn’t burn.
+A small amount of valid fuel could get turned away because the tank checked whether there was enough for a whole burn.
 
-It now checks the loaded Magmatic recipes, including fluids a pack adds, and rejects ordinary item inputs. Try a tank with lava and one with an unrelated fluid.
+The tank now checks the fluid type against the loaded recipes. A partial fill can go in, and the generator still waits for enough fuel before starting.
+
+![Before — A small amount of valid fuel could fail the check. After — The tank checks fuel type even for a partial fill.](../images/magmatic.png)
 
 *I used Gemini and Codex for the code and write-up.*
 

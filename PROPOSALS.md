@@ -1,6 +1,6 @@
 # Excessive Utilities fixes for 1.21.1
 
-I split the changes up so you can pick a fix without taking the rest. Click a title for the before and after, or **diff** to see just that change. A few branches touch the same files, so they may need a rebase as fixes land.
+I split the changes up so you can pick a fix without taking the rest. Click a title for the before-and-after image, or **diff** to see just that change. A few branches touch the same files, so they may need a rebase as fixes land.
 
 [Independent changes](#independent-changes) · [Changes that need a parent](#changes-that-need-a-parent) · [How I tested](review/TESTING.md)
 
@@ -88,7 +88,7 @@ I used Gemini and Codex for the code and write-ups. Each branch passed a local G
 | [Open the Bag of Holding with the same slots on both sides](review/drafts/holding-bag.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/a0aedfe5822b7d5b592975b0baba23236945be8f) |
 | [Save FE changes while a machine is idle](review/drafts/idle-energy.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/38191277851423041baf3a388a918b3e87923c05) |
 | [Refresh world interaction lookups when recipes change](review/drafts/interaction-cache.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/3da03a6b5b5355027a2f62c99ee45f47647490bf) |
-| [Carry the remaining cooldown into the next machine action](review/drafts/interactor-clock.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/024992172433147b921d209d5773e148d26179e6) |
+| [Keep the Mechanical User and Miner cooldown from going negative](review/drafts/interactor-clock.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/024992172433147b921d209d5773e148d26179e6) |
 | [Read the redstone signal when placing a Mechanical User or Miner](review/drafts/interactor-signal.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/3771227183c3e4c8ffeae024cbf160d6767a34a0) |
 | [Use consistent number separators in Jade storage counts](review/drafts/jade-numbers.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/033b1e168531e3f048a32832a3cae00452b5ece6) |
 | [Show the Crusher's secondary output chance as a percentage in JEI](review/drafts/jei-crusher.md) | [diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/eaf4f061cc6859c0a392235d055f7999ff4d556e) |

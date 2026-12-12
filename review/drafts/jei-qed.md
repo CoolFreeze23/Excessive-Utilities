@@ -4,6 +4,8 @@ The crystal tick label extended past the right edge of the recipe area.
 
 This gives the QED page a little more room and fits the label above the arrow. Large tick counts also use consistent separators across language settings.
 
+![Before — The crystal cost could extend past the edge. After — The label fits above the recipe arrow.](../images/jei-qed.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/1434f01dbbaf3a9d5b4b51a9a39ae393f344da46) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/jei-qed) · [All proposals](../../PROPOSALS.md)

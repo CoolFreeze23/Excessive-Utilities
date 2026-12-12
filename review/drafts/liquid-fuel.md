@@ -1,8 +1,10 @@
 # Check the actual fluid ingredient in mixed fuel recipes
 
-Looking through the list of example fluids could miss a valid match.
+The mixed fuel check copied the stack and set its amount to 99,999 mB just to see if the fluid matched.
 
-The item-and-fluid generator now asks the recipe’s fluid ingredient directly. This leaves the item requirement and fuel value alone.
+It now checks the recipe’s fluid ingredient directly. The item requirement and actual fuel cost stay the same.
+
+![Before — The fuel check used a copy set to 99,999 mB. After — The recipe checks the fluid type directly.](../images/liquid-fuel.png)
 
 *I used Gemini and Codex for the code and write-up.*
 

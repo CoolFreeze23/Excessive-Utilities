@@ -14,3 +14,11 @@ git apply --index ../test-overlay.patch
 On Windows, use `.\gradlew.bat` for the Gradle commands. The test harness is only for this checkout. Build the regular mod before adding the harness.
 
 [Back to the proposals](../PROPOSALS.md)
+
+## Reading the comparisons
+
+The model and tooltip pictures are from the Minecraft client. I rendered the same view in an isolated copy of the upstream build and the combined build. The tooltip check loads each build’s generated item tag in the client.
+
+The GameTest comparisons show a failing check on an earlier test build and the passing result on the combined build. The test name is at the bottom of each image. A passing result covers the scenario shown.
+
+The source views use actual lines from each branch and its parent. The numbers at the left are the original line numbers. Long lines wrap to fit.

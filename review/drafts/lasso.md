@@ -4,6 +4,8 @@ A release spot could look clear at ground level while the mob's head was inside 
 
 Capture also respects the boss and lasso tags, detaches riders and leads, and explains when a hostile mob has too much health.
 
+![Before — A mob could get stuck in a low ceiling. After — The lasso checks that the whole mob fits.](../images/lasso.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/19a1d9aa172faf87d844a15ce8b13a105488ccdf) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/lasso) · [All proposals](../../PROPOSALS.md)

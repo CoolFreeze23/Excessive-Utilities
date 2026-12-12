@@ -4,6 +4,8 @@ Clicking a wall with an Angel Block could put it right in front of your face. Th
 
 Block clicks now go through regular placement. Right-clicking empty air still places a block out in front of you.
 
+![Before — A wall click could place the block in midair. After — The block snaps to the face you clicked.](../images/angel-block.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/66d9cb8d0ad8c981668da71a92a0041a8cabb148) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/angel-block) · [All proposals](../../PROPOSALS.md)

@@ -4,6 +4,8 @@ The unfinished Lux Saber was showing the missing-model texture.
 
 It now uses the existing sword base and glow layers as a handheld item. That gives it an icon without adding recipes or changing how it works.
 
+![Before — The Lux Saber showed a missing texture. After — The item uses the sword base and glow layers.](../images/saber-model.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/bb87657e0472dfbb24d7d1c466186c0bf7976596) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/saber-model) · [All proposals](../../PROPOSALS.md)

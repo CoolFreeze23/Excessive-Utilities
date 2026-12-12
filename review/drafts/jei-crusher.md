@@ -4,6 +4,8 @@ A one-in-four chance showed up as 0.25% in JEI. The recipe stores a fraction, an
 
 The display now converts it to 25% and centers the label under the output. The actual drop roll stays the same.
 
+![Before — A one-in-four chance appeared as 0.25%. After — JEI shows the correct 25% chance.](../images/jei-crusher.png)
+
 *I used Gemini and Codex for the code and write-up.*
 
 [Diff](https://github.com/CoolFreeze23/Excessive-Utilities/commit/eaf4f061cc6859c0a392235d055f7999ff4d556e) · [Branch](https://github.com/CoolFreeze23/Excessive-Utilities/tree/proposal/jei-crusher) · [All proposals](../../PROPOSALS.md)
