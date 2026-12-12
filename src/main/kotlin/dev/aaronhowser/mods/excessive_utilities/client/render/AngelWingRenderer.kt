@@ -4,8 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
 import dev.aaronhowser.mods.aaron.misc.AaronDsls.withPose
+import dev.aaronhowser.mods.aaron.misc.AaronExtensions.isItem
 import dev.aaronhowser.mods.excessive_utilities.item.AngelRingItem
-import dev.aaronhowser.mods.excessive_utilities.registry.ModAttachmentTypes
+import dev.aaronhowser.mods.excessive_utilities.registry.ModDataComponents
+import dev.aaronhowser.mods.excessive_utilities.registry.ModItems
 import net.minecraft.client.model.EntityModel
 import net.minecraft.client.model.HumanoidModel
 import net.minecraft.client.renderer.MultiBufferSource
@@ -14,9 +16,11 @@ import net.minecraft.client.renderer.entity.RenderLayerParent
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
+import top.theillusivec4.curios.api.CuriosApi
 import top.theillusivec4.curios.api.SlotContext
 import top.theillusivec4.curios.api.client.ICurioRenderer
 import java.util.*
+import kotlin.jvm.optionals.getOrNull
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -40,8 +44,9 @@ class AngelWingRenderer : ICurioRenderer {
 		headPitch: Float
 	) {
 		val entity = slotContext.entity
-		val wingType = entity.getData(ModAttachmentTypes.WINGS)
+		val wingType = stack.getOrDefault(ModDataComponents.ANGEL_RING_TYPE, AngelRingItem.Type.INVISIBLE)
 		if (wingType == AngelRingItem.Type.INVISIBLE) return
+		if (!isFirstRenderedAngelRing(entity, slotContext)) return
 
 		val parentModel = renderLayerParent.model as? HumanoidModel<*> ?: return
 
@@ -131,6 +136,36 @@ class AngelWingRenderer : ICurioRenderer {
 			.setOverlay(OverlayTexture.NO_OVERLAY)
 			.setLight(packedLight)
 			.setNormal(pose, 0f, 0f, 1f)
+	}
+
+	private fun isFirstRenderedAngelRing(entity: LivingEntity, slotContext: SlotContext): Boolean {
+		val curiosInventory = CuriosApi.getCuriosInventory(entity).getOrNull() ?: return true
+		for ((identifier, handler) in curiosInventory.curios) {
+			val stacks = handler.stacks
+			val cosmeticStacks = handler.cosmeticStacks
+			val renders = handler.renders
+			for (index in 0 until stacks.slots) {
+				val cosmeticStack = if (index < cosmeticStacks.slots) {
+					cosmeticStacks.getStackInSlot(index)
+				} else {
+					ItemStack.EMPTY
+				}
+				val visible = index < renders.size && renders[index]
+				val renderedStack = when {
+					!cosmeticStack.isEmpty -> cosmeticStack
+					visible -> stacks.getStackInSlot(index)
+					else -> ItemStack.EMPTY
+				}
+				if (
+					!renderedStack.isEmpty
+					&& renderedStack.isItem(ModItems.ANGEL_RING)
+					&& renderedStack.getOrDefault(ModDataComponents.ANGEL_RING_TYPE, AngelRingItem.Type.INVISIBLE) != AngelRingItem.Type.INVISIBLE
+				) {
+					return identifier == slotContext.identifier() && index == slotContext.index()
+				}
+			}
+		}
+		return true
 	}
 
 	private class WingFlapState(

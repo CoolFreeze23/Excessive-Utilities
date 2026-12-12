@@ -8,6 +8,7 @@ import dev.aaronhowser.mods.aaron.misc.AaronExtensions.withComponent
 import dev.aaronhowser.mods.aaron.serialization.AaronExtraStreamCodecs
 import dev.aaronhowser.mods.excessive_utilities.ExcessiveUtilities
 import dev.aaronhowser.mods.excessive_utilities.config.ServerConfig
+import dev.aaronhowser.mods.excessive_utilities.datagen.language.ModMenuLang
 import dev.aaronhowser.mods.excessive_utilities.handler.grid_power.GridPowerContribution
 import dev.aaronhowser.mods.excessive_utilities.handler.grid_power.GridPowerHandler
 import dev.aaronhowser.mods.excessive_utilities.registry.ModAttachmentTypes
@@ -39,18 +40,30 @@ class AngelRingItem(properties: Properties) : Item(properties), ICurioItem {
 		if (entity is ServerPlayer) {
 			addGpConsumer(entity, stack)
 			handleAttributeModifier(entity)
+			syncWingsData(entity, stack)
 		}
 	}
 
 	override fun onEquip(slotContext: SlotContext, prevStack: ItemStack, stack: ItemStack) {
 		val entity = slotContext.entity()
-		val type = stack.getOrDefault(ModDataComponents.ANGEL_RING_TYPE, Type.INVISIBLE)
-		entity.setData(ModAttachmentTypes.WINGS, type)
+		if (!entity.level().isClientSide) {
+			syncWingsData(entity, stack)
+		}
 	}
 
 	override fun onUnequip(slotContext: SlotContext, newStack: ItemStack, stack: ItemStack) {
 		val entity = slotContext.entity()
-		entity.removeData(ModAttachmentTypes.WINGS)
+		if (entity.level().isClientSide) return
+
+		val remainingRing = findFirstEquippedAngelRing(entity, excludingSlot = slotContext, replacementStack = newStack)
+		if (remainingRing != null) {
+			val type = remainingRing.getOrDefault(ModDataComponents.ANGEL_RING_TYPE, Type.INVISIBLE)
+			if (!entity.hasData(ModAttachmentTypes.WINGS) || entity.getData(ModAttachmentTypes.WINGS) != type) {
+				entity.setData(ModAttachmentTypes.WINGS, type)
+			}
+		} else {
+			entity.removeData(ModAttachmentTypes.WINGS)
+		}
 	}
 
 	override fun canEquipFromUse(slotContext: SlotContext?, stack: ItemStack?): Boolean {
@@ -88,13 +101,51 @@ class AngelRingItem(properties: Properties) : Item(properties), ICurioItem {
 			return type.ordinal.toFloat()
 		}
 
-		private fun addGpConsumer(player: ServerPlayer, ringStack: ItemStack): GridPowerContribution.HeldItem {
+		private fun syncWingsData(entity: LivingEntity, fallbackStack: ItemStack) {
+			val firstRing = findFirstEquippedAngelRing(entity) ?: fallbackStack
+			val type = firstRing.getOrDefault(ModDataComponents.ANGEL_RING_TYPE, Type.INVISIBLE)
+			if (!entity.hasData(ModAttachmentTypes.WINGS) || entity.getData(ModAttachmentTypes.WINGS) != type) {
+				entity.setData(ModAttachmentTypes.WINGS, type)
+			}
+		}
+
+		private fun findFirstEquippedAngelRing(
+			entity: LivingEntity,
+			excludingSlot: SlotContext? = null,
+			replacementStack: ItemStack = ItemStack.EMPTY
+		): ItemStack? {
+			val curiosInventory = CuriosApi.getCuriosInventory(entity).getOrNull() ?: return null
+			for (result in curiosInventory.findCurios(ModItems.ANGEL_RING.get())) {
+				val ctx = result.slotContext()
+				if (
+					excludingSlot != null
+					&& ctx.identifier() == excludingSlot.identifier()
+					&& ctx.index() == excludingSlot.index()
+					&& ctx.cosmetic() == excludingSlot.cosmetic()
+				) {
+					if (!replacementStack.isEmpty && replacementStack.isItem(ModItems.ANGEL_RING)) {
+						return replacementStack
+					}
+					continue
+				}
+				return result.stack()
+			}
+			return if (excludingSlot != null && !replacementStack.isEmpty && replacementStack.isItem(ModItems.ANGEL_RING)) {
+				replacementStack
+			} else {
+				null
+			}
+		}
+
+		private fun addGpConsumer(player: ServerPlayer, ringStack: ItemStack): GridPowerContribution.HeldItem? {
+			if (ringStack.isEmpty) return null
+
 			val handler = GridPowerHandler.get(player.serverLevel()).getPlayerGrid(player)
 
 			val currentConsumers = handler.getConsumers()
 			val existing = currentConsumers
-				.filterIsInstance<GridPowerContribution.HeldItem>()
-				.firstOrNull { it.gpStack.isItem(ModItems.ANGEL_RING) }
+				.filterIsInstance<PowerConsumer>()
+				.firstOrNull { it.player.uuid == player.uuid }
 
 			if (existing != null) {
 				return existing
@@ -159,10 +210,13 @@ class AngelRingItem(properties: Properties) : Item(properties), ICurioItem {
 		player: ServerPlayer
 	) : GridPowerContribution.HeldItem(ringStack, player) {
 
-		private val displayStack = ringStack.copy()
+		private val displayStack: ItemStack = ringStack.copy()
 
 		override fun isStillValid(): Boolean {
-			if (!player.isAlive || player.isRemoved) return false
+			if (!player.isAlive || player.isRemoved) {
+				removeFlight(player)
+				return false
+			}
 
 			val curiosInventory = CuriosApi.getCuriosInventory(player).getOrNull()
 			val stillHasRing = curiosInventory?.isEquipped(ModItems.ANGEL_RING.get()).isTrue()
@@ -183,7 +237,8 @@ class AngelRingItem(properties: Properties) : Item(properties), ICurioItem {
 		override fun getDisplayName(): Component = displayStack.displayName
 
 		override fun getDisplayText(): Component {
-			return Component.literal(getAmount().toString())
+			val formattedAmount = GridPowerContribution.formatAmount(getAmount())
+			return ModMenuLang.GP.toComponent(formattedAmount)
 		}
 
 		private fun removeFlight(player: Player) {
@@ -191,8 +246,23 @@ class AngelRingItem(properties: Properties) : Item(properties), ICurioItem {
 			if (!attribute.hasModifier(ATTRIBUTE_MODIFIER_NAME)) return
 
 			attribute.removeModifier(ATTRIBUTE_MODIFIER_NAME)
-			player.abilities.flying = false
-			player.onUpdateAbilities()
+			if (!player.mayFly() && player.abilities.flying) {
+				player.abilities.flying = false
+				player.onUpdateAbilities()
+			}
+		}
+
+		override fun equals(other: Any?): Boolean {
+			if (this === other) return true
+			if (other !is PowerConsumer) return false
+			if (javaClass != other.javaClass) return false
+			return player.uuid == other.player.uuid
+		}
+
+		override fun hashCode(): Int {
+			var result = javaClass.hashCode()
+			result = 31 * result + player.uuid.hashCode()
+			return result
 		}
 
 	}
