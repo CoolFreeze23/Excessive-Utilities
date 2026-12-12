@@ -123,7 +123,9 @@ class TransferNodeBlock(
 		val neighborState = level.getBlockState(neighborPos)
 		val neighborBlock = neighborState.block
 		if (neighborBlock is TransferPipeBlock) return true
-		if (neighborBlock is TransferNodeBlock) return true
+		if (neighborBlock is TransferNodeBlock) {
+			return neighborState.getValue(PLACED_ON) != direction.opposite
+		}
 
 		when (type) {
 			Type.ITEM -> {

@@ -177,7 +177,9 @@ class TransferPipeBlock : Block(Properties.of().strength(0.5f).noOcclusion()) {
 			val neighborState = level.getBlockState(neighborPos)
 			val neighborBlock = neighborState.block
 			if (neighborBlock is TransferPipeBlock) return true
-			if (neighborBlock is TransferNodeBlock) return true
+			if (neighborBlock is TransferNodeBlock) {
+				return neighborState.getValue(TransferNodeBlock.PLACED_ON) != direction.opposite
+			}
 
 			val hasItemHandler = level.getCapability(Capabilities.ItemHandler.BLOCK, neighborPos, direction.opposite) != null
 			if (hasItemHandler) return true
