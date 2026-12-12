@@ -34,6 +34,13 @@ object ModMessageLang {
 	const val GRID_MEMBER_REMOVED = "message.excessive_utilities.grid.kick.removed"
 	const val GRID_REMOVED = "message.excessive_utilities.grid.kick.received"
 
+	const val POWER_MANAGER_SUMMARY = "message.excessive_utilities.power_manager.summary"
+	const val POWER_MANAGER_SUMMARY_OVERLOADED = "message.excessive_utilities.power_manager.summary.overloaded"
+	const val POWER_MANAGER_PRODUCERS = "message.excessive_utilities.power_manager.producers"
+	const val POWER_MANAGER_CONSUMERS = "message.excessive_utilities.power_manager.consumers"
+	const val POWER_MANAGER_ENTRY = "message.excessive_utilities.power_manager.entry"
+	const val POWER_MANAGER_NONE = "message.excessive_utilities.power_manager.none"
+
 	const val TLM_QUERY = "message.excessive_utilities.tlm.query"
 	const val TLM_QUERY_NONE = "message.excessive_utilities.tlm.query.none"
 	const val TLM_ASSIGN_SUCCESS = "message.excessive_utilities.tlm.assign.success"
@@ -101,6 +108,13 @@ object ModMessageLang {
 			add(GRID_KICK_FAILED, "You cannot remove that player from the grid.")
 			add(GRID_MEMBER_REMOVED, "Removed %s from the grid.")
 			add(GRID_REMOVED, "You were removed from %s's grid.")
+
+			add(POWER_MANAGER_SUMMARY, "Grid Power: %1\$s / %2\$s GP")
+			add(POWER_MANAGER_SUMMARY_OVERLOADED, "Grid Power: %1\$s / %2\$s GP (Overloaded!)")
+			add(POWER_MANAGER_PRODUCERS, "Producers:")
+			add(POWER_MANAGER_CONSUMERS, "Consumers:")
+			add(POWER_MANAGER_ENTRY, "- %1\$s: %2\$s")
+			add(POWER_MANAGER_NONE, "No producers or consumers found.")
 
 			add(TLM_QUERY, "%s is assigned to chunk %d, %d in The Last Millennium.")
 			add(TLM_QUERY_NONE, "%s does not have a Last Millennium destination.")
