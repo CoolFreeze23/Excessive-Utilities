@@ -12,9 +12,9 @@ import dev.aaronhowser.mods.excessive_utilities.registry.ModItems
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.RenderHighlightEvent
@@ -40,7 +40,8 @@ object WandRenderer {
 		val cameraPos = event.camera.position
 
 		if (builderWand != null) {
-			val success = renderBuilderWand(level, pos, face, builderWand, player, poseStack, bufferSource, cameraPos)
+			val hand = if (builderWand == player.mainHandItem) InteractionHand.MAIN_HAND else InteractionHand.OFF_HAND
+			val success = renderBuilderWand(level, pos, face, hit.location, hand, builderWand, player, poseStack, bufferSource, cameraPos)
 			if (success) event.isCanceled = true
 		}
 
@@ -55,19 +56,24 @@ object WandRenderer {
 		level: Level,
 		targetPos: BlockPos,
 		targetFace: Direction,
+		hitLocation: Vec3,
+		hand: InteractionHand,
 		wandStack: ItemStack,
 		player: Player,
 		poseStack: PoseStack,
 		bufferSource: MultiBufferSource,
 		cameraPos: Vec3
 	): Boolean {
+		if (!player.mayBuild() || !level.mayInteract(player, targetPos)) return false
+
 		val targetState = level.getBlockState(targetPos)
 		if (targetState.isAir) return false
-		val blockItem = targetState.block.asItem()
-		if (blockItem == Items.AIR) return false
 
-		val amountInInventory = if (player.hasInfiniteMaterials()) 9999 else player.inventory.countItem(blockItem)
+		val targetBlock = targetState.block
+		val sampleStack = BuildersWandItem.findMatchingSampleStack(player, targetBlock)
+		if (sampleStack.isEmpty) return false
 
+		val amountInInventory = BuildersWandItem.countMatchingBlocks(player, targetBlock)
 		val maxAmount = wandStack.getOrDefault(ModDataComponents.AMOUNT_BLOCKS, 0)
 		val amountCanPlace = minOf(maxAmount, amountInInventory)
 		if (amountCanPlace <= 0) return false
@@ -77,10 +83,16 @@ object WandRenderer {
 			targetPos,
 			targetState,
 			targetFace,
-			amountCanPlace
+			maxAmount
 		)
 
+		var renderedCount = 0
 		for (pos in positions) {
+			if (renderedCount >= amountCanPlace) break
+			if (!BuildersWandItem.canPreviewPlace(level, player, hand, sampleStack, targetBlock, pos, targetPos, targetFace, hitLocation)) {
+				continue
+			}
+
 			val offset = cameraPos.vectorTo(pos.toVec3())
 
 			AaronRenderUtil.renderCubeWireframeThroughWalls(
@@ -89,9 +101,10 @@ object WandRenderer {
 				offset.x + 1, offset.y + 1, offset.z + 1,
 				color = 0xCCFFFFFF.toInt()
 			)
+			renderedCount++
 		}
 
-		return true
+		return renderedCount > 0
 	}
 
 	private fun renderDestructionWand(
@@ -104,8 +117,16 @@ object WandRenderer {
 		bufferSource: MultiBufferSource,
 		cameraPos: Vec3
 	): Boolean {
+		if (!level.mayInteract(player, targetPos)) return false
+		if (level.getBlockEntity(targetPos) != null) return false
+
 		val targetState = level.getBlockState(targetPos)
 		if (targetState.isAir) return false
+		if (targetState.getDestroySpeed(level, targetPos) < 0f && !player.isCreative) return false
+		if (!player.hasInfiniteMaterials() &&
+			targetState.requiresCorrectToolForDrops() &&
+			!player.mainHandItem.isCorrectToolForDrops(targetState)
+		) return false
 
 		val amount = wandStack.getOrDefault(ModDataComponents.AMOUNT_BLOCKS, 0)
 		if (amount <= 0) return false
@@ -118,7 +139,20 @@ object WandRenderer {
 			amount
 		)
 
+		var renderedAny = false
 		for (pos in positions) {
+			if (!level.mayInteract(player, pos)) continue
+			if (level.getBlockEntity(pos) != null) continue
+
+			val stateThere = level.getBlockState(pos)
+			if (stateThere.isAir) continue
+			if (stateThere.getDestroySpeed(level, pos) < 0f && !player.isCreative) continue
+			if (!player.hasInfiniteMaterials() &&
+				stateThere.requiresCorrectToolForDrops() &&
+				!player.mainHandItem.isCorrectToolForDrops(stateThere)
+			) continue
+			if (!player.isCreative && !stateThere.canHarvestBlock(level, pos, player)) continue
+
 			val offset = cameraPos.vectorTo(pos.toVec3())
 
 			AaronRenderUtil.renderCubeWireframeThroughWalls(
@@ -127,9 +161,10 @@ object WandRenderer {
 				offset.x + 1, offset.y + 1, offset.z + 1,
 				color = 0xCCFF8080.toInt()
 			)
+			renderedAny = true
 		}
 
-		return true
+		return renderedAny
 	}
 
 	private fun getHeldWand(player: Player, isBuilder: Boolean): ItemStack? {
