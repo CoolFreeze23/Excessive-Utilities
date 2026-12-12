@@ -4,7 +4,18 @@ A flat node could look almost black on a well-lit block because the renderer sam
 
 It now samples one block out from the mounting face and uses the node's actual facing for the rotation. Try the same node on opposite sides of a chest.
 
+All three nodes are on the front of barrels. Their faces used to render almost black in daylight.
+
+![Minecraft before and after — Light flat transfer nodes from the face they're attached to](../images/gameplay/flat-light.gif)
+
+[Still frame](../images/gameplay/flat-light.png) · [Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Code comparison</summary>
+
 ![Before — The renderer sampled inside the solid block. After — It samples the exposed side of the mounting face.](../images/flat-light.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 

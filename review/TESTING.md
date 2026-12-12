@@ -22,3 +22,13 @@ The model and tooltip pictures are from the Minecraft client. I rendered the sam
 The GameTest comparisons show a failing check on an earlier test build and the passing result on the combined build. The test name is at the bottom of each image. A passing result covers the scenario shown.
 
 The source views use actual lines from each branch and its parent. The numbers at the left are the original line numbers. Long lines wrap to fit.
+
+## In-game captures
+
+I ran Minecraft 1.21.1 with NeoForge twice, first at the upstream commit above and then with the combined changes. These are frames from local clients connected to their own integrated servers. Each run used a new flat world with the same seed. The shots compare the two builds together. They don’t isolate a single branch.
+
+I scripted the setups and actions so both sides started with the same blocks, items and camera position. Some checks call the mod’s methods directly, like applying an effect or running a spread tick with a chosen random seed. For menus I used the in-game screens. The Crusher and Enchanter examples save and reload each machine’s own data. The Magnum Torch radius is set to two on both sides.
+
+I paired nearby game ticks, cropped some views to make the text readable and added the Before and After labels. The GIFs hold the last frame briefly. Particle positions and the exact frame a client updates can vary. These clips show the visible part of each change. They aren’t performance measurements.
+
+[Browse the screenshots and GIFs](images/gameplay/README.md)

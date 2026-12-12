@@ -4,7 +4,18 @@ The up and down variants shared the same rotation, so you couldn't tell them apa
 
 The blockstate generator now flips the downward model 180 degrees. Mounting a collector on the ceiling should look right whether it's enabled or disabled.
 
+Move the collector from the floor to the ceiling and back. The opening should point down while it’s hanging.
+
+![Minecraft before and after — Turn the Ender Collector model upside down when facing down](../images/gameplay/collector-face.gif)
+
+[Still frame](../images/gameplay/collector-face.png) · [Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Model or tooltip close-up</summary>
+
 ![Before — The downward model still faced up. After — The ceiling mount flips the model 180°.](../images/collector-face.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 

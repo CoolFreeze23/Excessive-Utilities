@@ -4,7 +4,18 @@ Changing a lamp's color rebuilt it from the default state, which could switch it
 
 It also checks build permissions, reports successful recolors correctly and removes the duplicate wool entries from the brush tag.
 
+All three lamps have power. The middle one stays blue on the left and turns yellow on the right.
+
+![Minecraft before and after — Keep lamps lit when repainting them](../images/gameplay/paintbrush.gif)
+
+[Still frame](../images/gameplay/paintbrush.png) · [Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Code comparison</summary>
+
 ![Before — Repainting a lit lamp could switch it off. After — The brush keeps the lamp lit when it changes color.](../images/paintbrush.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 

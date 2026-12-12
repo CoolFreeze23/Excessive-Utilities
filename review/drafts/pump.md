@@ -4,7 +4,18 @@ The generic unfinished-item warning left out a useful detail. You need the pump 
 
 The pump now has its own tooltip explaining that recipe and making it clear that fluid pumping is still unfinished. The crafting recipe stays available.
 
+Hovering over the pump now explains what you can craft with it.
+
+![Minecraft before and after — Explain what the Ender-Thermic Pump is used for](../images/gameplay/pump.png)
+
+[Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Model or tooltip close-up</summary>
+
 ![Before — The warning left out the pump's crafting use. After — The tooltip explains its role in the Ender Quarry.](../images/pump.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 

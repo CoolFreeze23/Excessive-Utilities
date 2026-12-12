@@ -4,7 +4,18 @@ All the drums used the large model and the same small hitbox. You could aim at t
 
 Bedrockium and Demonically Gargantuan Drums now have a wider hitbox. Stone, Iron, Reinforced Large and Creative Drums use the smaller model. Fluid capacities stay the same.
 
+From left to right, these are Stone, Iron and Bedrockium Drums. Only the third keeps the wide model.
+
+![Minecraft before and after — Match drum hitboxes to the two model sizes](../images/gameplay/drum-shape.gif)
+
+[Still frame](../images/gameplay/drum-shape.png) · [Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Model or tooltip close-up</summary>
+
 ![Before — Both models used the same large size. After — The Stone Drum now uses the smaller model.](../images/drum-shape.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 

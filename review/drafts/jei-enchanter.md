@@ -4,7 +4,18 @@ The bottom row started below the edge of the recipe panel, and the two labels co
 
 The panel is a little wider and taller now. FE per tick and duration each get their own space, with consistent number separators.
 
+Look just below the ingredients. The energy and time used to overlap the next recipe.
+
+![Minecraft before and after — Make room for energy and time on the JEI Enchanter page](../images/gameplay/jei-enchanter.png)
+
+[Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Code comparison</summary>
+
 ![Before — The labels could overlap or run off the page. After — Power and time each have space in the panel.](../images/jei-enchanter.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 

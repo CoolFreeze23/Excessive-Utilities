@@ -4,7 +4,18 @@ Looking at a transfer node or generator didn't bring up the GP readout. Some mac
 
 The held-item list now follows the block list, with extra entries for things like the Eye of Redstone and speed upgrades.
 
+Pointing at this idle Furnace Generator now shows 0 / 0 GP beside the crosshair.
+
+![Minecraft before and after — Show Grid Power when looking at nodes and generators](../images/gameplay/gp-hud.png)
+
+[Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Code comparison</summary>
+
 ![Before — Nodes and generators could miss the GP display. After — The HUD also recognizes these machines.](../images/gp-hud.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 

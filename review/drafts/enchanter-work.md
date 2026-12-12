@@ -4,7 +4,18 @@ An Enchanter could sit idle until its next bookshelf scan or hold onto progress 
 
 This checks the shelves and recipe on load. It only counts upgrade power while the recipe has enough FE, enchanting power and room for its output.
 
+I saved and reloaded the Enchanter with bookshelves in place. Watch when the first enchanted ingot appears.
+
+![Minecraft before and after — Count bookshelves as soon as an Enchanter loads](../images/gameplay/enchanter-work.gif)
+
+[Still frame](../images/gameplay/enchanter-work.png) · [Upstream vs. combined build](../TESTING.md#in-game-captures)
+
+<details>
+<summary>Code comparison</summary>
+
 ![Before — A fresh load could leave the Enchanter idle. After — The first scan checks shelves and the recipe.](../images/enchanter-work.png)
+
+</details>
 
 *I used Gemini and Codex for the code and write-up.*
 
