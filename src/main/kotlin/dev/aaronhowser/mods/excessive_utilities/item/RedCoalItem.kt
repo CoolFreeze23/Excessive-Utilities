@@ -66,7 +66,8 @@ class RedCoalItem(properties: Properties) : Item(properties) {
 				override fun getDisplayStack(): ItemStack = stackCopy
 				override fun getDisplayName(): Component = stackCopy.displayName
 				override fun getDisplayText(): Component {
-					return ModMenuLang.GP_AT_POS.toComponent(requirement, furnace.blockPos.x, furnace.blockPos.y, furnace.blockPos.z)
+					val formattedAmount = GridPowerContribution.formatAmount(getAmount())
+					return ModMenuLang.GP_AT_POS.toComponent(formattedAmount, furnace.blockPos.x, furnace.blockPos.y, furnace.blockPos.z)
 				}
 			}
 
