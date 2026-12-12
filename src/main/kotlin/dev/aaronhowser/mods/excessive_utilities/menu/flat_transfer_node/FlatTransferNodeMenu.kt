@@ -10,12 +10,13 @@ import net.minecraft.world.SimpleContainer
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.item.ItemStack
 
 class FlatTransferNodeMenu(
 	containerId: Int,
 	playerInventory: Inventory,
 	val filterContainer: Container,
-	val filterEntity: FlatTransferNodeEntity
+	val filterEntity: FlatTransferNodeEntity?
 ) : MenuWithInventory(ModMenuTypes.FLAT_TRANSFER_NODE.get(), containerId, playerInventory) {
 
 	init {
@@ -24,15 +25,22 @@ class FlatTransferNodeMenu(
 		addSlots(84)
 	}
 
-	fun isItemNode(): Boolean = filterEntity.isItemNode
+	fun isItemNode(): Boolean = filterEntity?.isItemNode ?: false
 
 	override fun addContainerSlots() {
-		val filterSlot = ContainerSlot(filterContainer, 0, 80, 34)
+		val filterSlot = object : ContainerSlot(filterContainer, 0, 80, 34) {
+			override fun mayPlace(stack: ItemStack): Boolean {
+				return FlatTransferNodeEntity.isValidFilter(isItemNode(), stack) && super.mayPlace(stack)
+			}
+
+			override fun getMaxStackSize(): Int = 1
+		}
 		this.addSlot(filterSlot)
 	}
 
 	override fun stillValid(player: Player): Boolean {
-		return filterEntity.isAlive
+		return filterEntity != null
+				&& filterEntity.isAlive
 				&& filterContainer.stillValid(player)
 				&& player.canInteractWithEntity(filterEntity, player.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE))
 	}
@@ -44,9 +52,19 @@ class FlatTransferNodeMenu(
 			data: FriendlyByteBuf
 		): FlatTransferNodeMenu {
 			val entityId = data.readInt()
-			val entity = playerInventory.player.level().getEntity(entityId) as FlatTransferNodeEntity
+			val entity = playerInventory.player.level().getEntity(entityId) as? FlatTransferNodeEntity
+			val clientContainer = object : SimpleContainer(1) {
+				override fun canAddItem(stack: ItemStack): Boolean {
+					if (!super.canAddItem(stack)) return false
+					return canPlaceItem(0, stack)
+				}
 
-			return FlatTransferNodeMenu(containerId, playerInventory, SimpleContainer(1), entity)
+				override fun canPlaceItem(slot: Int, stack: ItemStack): Boolean {
+					return entity != null && FlatTransferNodeEntity.isValidFilter(entity.isItemNode, stack)
+				}
+			}
+
+			return FlatTransferNodeMenu(containerId, playerInventory, clientContainer, entity)
 		}
 	}
 

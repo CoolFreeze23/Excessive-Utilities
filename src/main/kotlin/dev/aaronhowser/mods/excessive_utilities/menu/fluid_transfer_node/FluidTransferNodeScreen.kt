@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.player.Inventory
+import net.neoforged.neoforge.fluids.FluidStack
 
 class FluidTransferNodeScreen(
 	menu: FluidTransferNodeMenu,
@@ -24,8 +25,8 @@ class FluidTransferNodeScreen(
 		val fluidBar = FluidBar(
 			x = leftPos + 81,
 			y = topPos + 26,
-			capacityGetter = { menu.transferNode.bufferTank.capacity },
-			fluidGetter = { menu.transferNode.bufferTank.fluid },
+			capacityGetter = { menu.transferNode?.bufferTank?.capacity ?: 0 },
+			fluidGetter = { menu.transferNode?.bufferTank?.fluid ?: FluidStack.EMPTY },
 			font = font
 		)
 
