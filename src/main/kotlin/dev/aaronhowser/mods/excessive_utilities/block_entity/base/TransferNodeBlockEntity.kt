@@ -10,6 +10,7 @@ import dev.aaronhowser.mods.excessive_utilities.block_entity.transfer_node.ping.
 import dev.aaronhowser.mods.excessive_utilities.config.ServerConfig
 import dev.aaronhowser.mods.excessive_utilities.datagen.tag.ModItemTagsProvider
 import dev.aaronhowser.mods.excessive_utilities.handler.ender_frequency.EnderFrequencyNetwork
+import dev.aaronhowser.mods.excessive_utilities.handler.grid_power.GridPowerHandler
 import dev.aaronhowser.mods.excessive_utilities.item.EnderFrequencyItem
 import dev.aaronhowser.mods.excessive_utilities.item.SpeedUpgradeItem
 import dev.aaronhowser.mods.excessive_utilities.item.component.EnderFrequencyComponent
@@ -126,8 +127,10 @@ abstract class TransferNodeBlockEntity(
 		return count
 	}
 
-	override fun getGpUsage(): Double {
-		if (!didWorkThisTick) return 0.0
+	private var activeUpgradeCost = 0.0
+	override fun getGpUsage(): Double = activeUpgradeCost
+
+	private fun upgradeCost(): Double {
 
 		var usage = 0.0
 
@@ -146,11 +149,23 @@ abstract class TransferNodeBlockEntity(
 
 	override fun serverTick(level: ServerLevel) {
 		refreshEnderFrequencyRegistration()
-		super.serverTick(level)
 
-		val isOverloaded = isOverloaded() && getGpUsage() > 0.0
 		didWorkThisTick = false
-		if (isOverloaded) return
+		val cost = upgradeCost()
+		val owner = ownerUuid
+		if (owner != null && cost > 0.0) {
+			val handler = GridPowerHandler.get(level)
+			val grid = handler.getPlayerGrid(owner)
+			// An upgrade change also changes the cached total, even on consecutive work ticks.
+			if (activeUpgradeCost != cost && activeUpgradeCost > 0.0) grid.removeConsumer(gpUsage)
+			val power = handler.getGridPower(owner)
+			val additional = if (gpUsage in grid.getConsumers()) 0.0 else cost
+			if (power.usage + additional > power.capacity) {
+				activeUpgradeCost = 0.0
+				grid.removeConsumer(gpUsage)
+				return
+			}
+		}
 
 		cooldown -= 1 + getSpeedUpgradeCount()
 
@@ -161,6 +176,10 @@ abstract class TransferNodeBlockEntity(
 			cooldown += 20
 			processedTransfer = true
 		}
+
+		// Publish this tick's work before the next machine checks the same grid.
+		activeUpgradeCost = if (didWorkThisTick) cost else 0.0
+		super.serverTick(level)
 
 		if (processedTransfer && (didWorkThisTick || ping.currentPingPos != blockPos || previousPingPosition != blockPos)) {
 			spawnParticles(level)
