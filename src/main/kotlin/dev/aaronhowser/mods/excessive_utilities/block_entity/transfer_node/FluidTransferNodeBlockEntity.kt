@@ -66,6 +66,7 @@ class FluidTransferNodeBlockEntity(
 	}
 
 	private fun getParentFluidHandler(level: ServerLevel): IFluidHandler? {
+		if (!level.isLoaded(placedOnPos)) return null
 		return level.getCapability(Capabilities.FluidHandler.BLOCK, placedOnPos, placedOnDirection.opposite)
 	}
 
@@ -158,6 +159,8 @@ class FluidTransferNodeBlockEntity(
 	}
 
 	override fun pullFromParent(level: ServerLevel) {
+		if (bufferTank.fluidAmount >= bufferTank.capacity) return
+
 		if (worldInteraction(level)) return
 
 		val parentHandler = getParentFluidHandler(level) ?: return
@@ -203,12 +206,17 @@ class FluidTransferNodeBlockEntity(
 	}
 
 	private fun tryCraftRecipe(level: ServerLevel): Boolean {
+		if (!level.isLoaded(placedOnPos)) return false
 		val onBlock = level.getBlockState(placedOnPos)
-		val blockBehind = level.getBlockState(placedOnPos.relative(placedOnDirection))
+		val behindPos = placedOnPos.relative(placedOnDirection)
+		val blockBehind = if (level.isLoaded(behindPos)) level.getBlockState(behindPos) else null
 		val adjacentBlocks = buildList {
 			for (dir in Direction.entries) {
 				if (dir.axis == placedOnDirection.axis) continue
-				add(level.getBlockState(placedOnPos.relative(dir)))
+				val adjacentPos = placedOnPos.relative(dir)
+				if (level.isLoaded(adjacentPos)) {
+					add(level.getBlockState(adjacentPos))
+				}
 			}
 		}
 

@@ -42,6 +42,7 @@ class EnergyTransferNodeBlockEntity(
 	}
 
 	private fun getParentEnergyStorage(level: ServerLevel): IEnergyStorage? {
+		if (!level.isLoaded(placedOnPos)) return null
 		return level.getCapability(Capabilities.EnergyStorage.BLOCK, placedOnPos, placedOnDirection.opposite)
 	}
 

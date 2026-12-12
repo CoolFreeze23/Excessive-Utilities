@@ -49,6 +49,7 @@ class ItemTransferNodeBlockEntity(
 	}
 
 	private fun getParentItemHandler(level: ServerLevel): IItemHandler? {
+		if (!level.isLoaded(placedOnPos)) return null
 		return level.getCapability(Capabilities.ItemHandler.BLOCK, placedOnPos, placedOnDirection.opposite)
 	}
 
@@ -177,6 +178,7 @@ class ItemTransferNodeBlockEntity(
 	}
 
 	private fun tryPickupItems(level: ServerLevel): Boolean {
+		if (!level.isLoaded(placedOnPos)) return false
 		val itemEntities = level.getEntitiesOfClass(ItemEntity::class.java, AABB(placedOnPos))
 		if (itemEntities.isEmpty()) return false
 
@@ -232,12 +234,17 @@ class ItemTransferNodeBlockEntity(
 	}
 
 	private fun tryCraftRecipe(level: ServerLevel): Boolean {
+		if (!level.isLoaded(placedOnPos)) return false
 		val onBlock = level.getBlockState(placedOnPos)
-		val blockBehind = level.getBlockState(placedOnPos.relative(placedOnDirection))
+		val behindPos = placedOnPos.relative(placedOnDirection)
+		val blockBehind = if (level.isLoaded(behindPos)) level.getBlockState(behindPos) else null
 		val adjacentBlocks = buildList {
 			for (dir in Direction.entries) {
 				if (dir.axis == placedOnDirection.axis) continue
-				add(level.getBlockState(placedOnPos.relative(dir)))
+				val adjacentPos = placedOnPos.relative(dir)
+				if (level.isLoaded(adjacentPos)) {
+					add(level.getBlockState(adjacentPos))
+				}
 			}
 		}
 
@@ -271,12 +278,12 @@ class ItemTransferNodeBlockEntity(
 	}
 
 	override fun pullFromParent(level: ServerLevel) {
+		val stackInBuffer = bufferContainer.getItem(0)
+		if (stackInBuffer.isFull()) return
+
 		if (worldInteraction(level)) return
 
 		val parentHandler = getParentItemHandler(level) ?: return
-
-		val stackInBuffer = bufferContainer.getItem(0)
-		if (stackInBuffer.isFull()) return
 
 		var amountToExtract = if (hasStackUpgrade()) 64 else 1
 
