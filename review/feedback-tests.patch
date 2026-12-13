@@ -1,0 +1,301 @@
+diff --git a/build.gradle b/build.gradle
+index 39e88ff0..11d620a1 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -105,6 +105,11 @@ neoForge {
+ 			sourceSet(sourceSets.main)
+ 		}
+ 	}
++
++	unitTest {
++		enable()
++		testedMod = mods."${mod_id}"
++	}
+ }
+ 
+ sourceSets.main.resources { srcDir 'src/generated/resources' }
+@@ -114,6 +119,7 @@ configurations {
+ }
+ 
+ repositories {
++	mavenCentral()
+ 	mavenLocal()
+ 
+ 	maven {
+@@ -170,6 +176,9 @@ repositories {
+ }
+ 
+ dependencies {
++	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
++	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
++	testImplementation "top.theillusivec4.curios:curios-neoforge:${curios_version}:api"
+ 	implementation "thedarkcolour:kotlinforforge-neoforge:${kff_version}"
+ 
+ //	compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
+@@ -314,4 +323,28 @@ tasks.named('processResources') {
+ 	doLast {
+ 		println "processResources executed: wiki folder copied into assets/oracle_index"
+ 	}
+-}
+\ No newline at end of file
++}
++
++tasks.named('test') {
++	useJUnitPlatform {
++		if (project.hasProperty('euIncludeTags')) {
++			includeTags(project.property('euIncludeTags').toString().split(','))
++		}
++		if (project.hasProperty('euExcludeTags')) {
++			excludeTags(project.property('euExcludeTags').toString().split(','))
++		}
++	}
++}
++
++
++neoForge.runs.named('gameTestServer') {
++	if (project.hasProperty('euGameTestMode')) {
++		systemProperty 'eu.gametest.mode', project.property('euGameTestMode').toString()
++	}
++	if (project.hasProperty('euGameTestFilter')) {
++		systemProperty 'eu.gametest.filter', project.property('euGameTestFilter').toString()
++	}
++	if (project.hasProperty('euGameTestReport')) {
++		systemProperty 'eu.gametest.report', project.property('euGameTestReport').toString()
++	}
++}
+diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestRegistry.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestRegistry.kt
+new file mode 100644
+index 00000000..04b63168
+--- /dev/null
++++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestRegistry.kt
+@@ -0,0 +1,123 @@
++package dev.aaronhowser.mods.excessive_utilities.gametest
++
++import dev.aaronhowser.mods.excessive_utilities.ExcessiveUtilities
++import net.minecraft.gametest.framework.GameTestGenerator
++import net.minecraft.gametest.framework.GameTestHelper
++import net.minecraft.gametest.framework.GameTestInfo
++import net.minecraft.gametest.framework.GlobalTestReporter
++import net.minecraft.gametest.framework.JUnitLikeTestReporter
++import net.minecraft.gametest.framework.LogTestReporter
++import net.minecraft.gametest.framework.TestFunction
++import net.minecraft.gametest.framework.TestReporter
++import net.minecraft.world.level.block.Rotation
++import net.neoforged.neoforge.gametest.GameTestHolder
++import java.io.File
++import java.lang.reflect.InvocationTargetException
++
++@Target(AnnotationTarget.FUNCTION)
++@Retention(AnnotationRetention.RUNTIME)
++annotation class EuGameTestMeta(
++	val batch: String = "core",
++	val target: String = "",
++	val timeoutTicks: Int = 100,
++	val skyAccess: Boolean = false
++)
++
++@GameTestHolder(ExcessiveUtilities.MOD_ID)
++object EuGameTestRegistry {
++
++	private class CompositeTestReporter(
++		private val delegates: List<TestReporter>
++	) : TestReporter {
++		override fun onTestFailed(testInfo: GameTestInfo) {
++			delegates.forEach { it.onTestFailed(testInfo) }
++		}
++
++		override fun onTestSuccess(testInfo: GameTestInfo) {
++			delegates.forEach { it.onTestSuccess(testInfo) }
++		}
++
++		override fun finish() {
++			delegates.forEach { it.finish() }
++		}
++	}
++
++	@JvmStatic
++	@GameTestGenerator
++	fun generateTests(): Collection<TestFunction> {
++		val reportPath = (System.getProperty("eu.gametest.report") ?: System.getenv("EU_GAMETEST_REPORT") ?: "").trim()
++		if (reportPath.isNotEmpty()) {
++			val file = File(reportPath)
++			file.parentFile?.mkdirs()
++			GlobalTestReporter.replaceWith(
++				CompositeTestReporter(
++					listOf(
++						LogTestReporter(),
++						JUnitLikeTestReporter(file)
++					)
++				)
++			)
++		}
++
++		val mode = (System.getProperty("eu.gametest.mode") ?: System.getenv("EU_GAMETEST_MODE") ?: "all")
++			.trim()
++			.lowercase()
++		val filterRaw = (System.getProperty("eu.gametest.filter") ?: System.getenv("EU_GAMETEST_FILTER") ?: "")
++			.trim()
++			.lowercase()
++		val filterTokens = filterRaw.split(',')
++			.map { it.trim() }
++			.filter { it.isNotEmpty() }
++
++		val holders = listOf(OwnerFeedbackTests)
++
++		val functions = mutableListOf<TestFunction>()
++		for (holder in holders) {
++			val methods = holder::class.java.declaredMethods.sortedBy { it.name }
++			for (method in methods) {
++				val meta = method.getAnnotation(EuGameTestMeta::class.java) ?: continue
++				val batchLower = meta.batch.lowercase()
++				val targetLower = meta.target.lowercase()
++
++				val modeMatches = when (mode) {
++					"core" -> batchLower != "baseline-bug"
++					"baseline-bug" -> batchLower == "baseline-bug"
++					else -> true
++				}
++				if (!modeMatches) continue
++
++				if (filterTokens.isNotEmpty()) {
++					val nameLower = method.name.lowercase()
++					val matchesFilter = filterTokens.any { tok ->
++						tok == targetLower || tok == batchLower || nameLower.contains(tok)
++					}
++					if (!matchesFilter) continue
++				}
++
++				method.isAccessible = true
++				val testFn = TestFunction(
++					meta.batch,
++					method.name,
++					"${ExcessiveUtilities.MOD_ID}:empty",
++					Rotation.NONE,
++					meta.timeoutTicks,
++					0L,
++					true,
++					false,
++					1,
++					1,
++					meta.skyAccess
++				) { helper ->
++					try {
++						method.invoke(holder, helper)
++					} catch (ite: InvocationTargetException) {
++						throw ite.cause ?: ite
++					}
++				}
++				functions.add(testFn)
++			}
++		}
++		return functions
++	}
++
++}
+diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/OwnerFeedbackTests.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/OwnerFeedbackTests.kt
+new file mode 100644
+index 00000000..48daf1ab
+--- /dev/null
++++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/OwnerFeedbackTests.kt
+@@ -0,0 +1,89 @@
++package dev.aaronhowser.mods.excessive_utilities.gametest
++
++import dev.aaronhowser.mods.excessive_utilities.block_entity.CreativeChestBlockEntity
++import dev.aaronhowser.mods.excessive_utilities.block_entity.EnderQuarryBlockEntity
++import dev.aaronhowser.mods.excessive_utilities.registry.ModBlocks
++import dev.aaronhowser.mods.excessive_utilities.registry.ModItems
++import dev.aaronhowser.mods.excessive_utilities.registry.ModMobEffects
++import net.minecraft.core.BlockPos
++import net.minecraft.core.component.DataComponents
++import net.minecraft.gametest.framework.GameTestHelper
++import net.minecraft.world.InteractionHand
++import net.minecraft.world.entity.EntityType
++import net.minecraft.world.item.ItemStack
++import net.minecraft.world.item.Items
++import net.minecraft.world.level.GameType
++
++object OwnerFeedbackTests {
++
++	@EuGameTestMeta
++	fun ownerQuarrySaveAndLoad(helper: GameTestHelper) {
++		val pos = BlockPos(4, 2, 4)
++		helper.setBlock(pos, ModBlocks.ENDER_QUARRY.get())
++		val be = helper.getBlockEntity<EnderQuarryBlockEntity>(pos)
++		val lookup = helper.level.registryAccess()
++		val progress = be.javaClass.getDeclaredField("progressThroughBlock").apply { isAccessible = true }
++		val energy = be.javaClass.getDeclaredField("feProgress").apply { isAccessible = true }
++		val legacy = be.saveWithoutMetadata(lookup)
++		legacy.remove("BlockProgress")
++		legacy.remove("EnergyRemainder")
++		progress.setDouble(be, 0.75)
++		energy.setDouble(be, 0.25)
++		val saved = be.saveWithoutMetadata(lookup)
++		helper.assertTrue(saved.getDouble("BlockProgress") == 0.75 && saved.getDouble("EnergyRemainder") == 0.25, "Wrong saved keys or fractional values")
++		be.loadWithComponents(legacy, lookup)
++		helper.assertTrue(progress.getDouble(be) == 0.0 && energy.getDouble(be) == 0.0, "Old saves need zero defaults")
++		be.loadWithComponents(saved, lookup)
++		helper.assertTrue(progress.getDouble(be) == 0.75 && energy.getDouble(be) == 0.25, "Failed to reload work")
++		saved.putDouble("BlockProgress", Double.NaN)
++		saved.putDouble("EnergyRemainder", -1.0)
++		be.loadWithComponents(saved, lookup)
++		helper.assertTrue(progress.getDouble(be) == 0.0 && energy.getDouble(be) == 0.0, "Malformed remainders were accepted")
++		helper.succeed()
++	}
++
++	@EuGameTestMeta
++	fun ownerInventoryEvent(helper: GameTestHelper) {
++		val player = helper.makeMockPlayer(GameType.SURVIVAL)
++		val hand = InteractionHand.MAIN_HAND
++		val special = ItemStack(ModItems.COMPOUND_BOW.get())
++		val ordinary = Items.BOW.defaultInstance
++		player.setItemInHand(hand, special)
++		helper.assertTrue(player.getProjectile(ordinary).isEmpty, "Unrelated item lookup changed")
++		val first = player.getProjectile(special)
++		helper.assertTrue(first.item == Items.ARROW && first.has(DataComponents.INTANGIBLE_PROJECTILE), "Empty inventory did not get a temporary stack")
++		helper.assertTrue(special.maxStackSize == 1 && special.has(DataComponents.UNBREAKABLE), "Item settings lost")
++		helper.assertTrue(special.use(helper.level, player, hand).result.consumesAction() && player.isUsingItem, "Vanilla use did not accept the inventory event")
++		player.stopUsingItem()
++		val regular = ItemStack(Items.ARROW, 6)
++		player.setItemInHand(InteractionHand.OFF_HAND, regular)
++		val copy = player.getProjectile(special)
++		helper.assertTrue(copy !== regular && copy.count == 1 && copy.has(DataComponents.INTANGIBLE_PROJECTILE), "Inventory reference escaped")
++		copy.shrink(1)
++		helper.assertTrue(regular.count == 6 && !regular.has(DataComponents.INTANGIBLE_PROJECTILE), "Modified normal inventory")
++		helper.assertTrue(player.getProjectile(ordinary) === regular, "Modified ordinary item behavior")
++		val custom = ItemStack(Items.SPECTRAL_ARROW, 3)
++		player.setItemInHand(InteractionHand.OFF_HAND, custom)
++		helper.assertTrue(player.getProjectile(special) === custom, "Special stack must use the regular inventory path")
++		helper.succeed()
++	}
++
++	@EuGameTestMeta
++	fun ownerCreativeChest(helper: GameTestHelper) {
++		val pos = BlockPos(4, 3, 4)
++		helper.setBlock(pos, ModBlocks.CREATIVE_CHEST.get())
++		val be = helper.getBlockEntity<CreativeChestBlockEntity>(pos)
++		val io = be.getItemHandler(null)
++		helper.assertTrue(io.extractItem(0, 1, false).isEmpty, "Empty chest returned an item")
++		val template = Items.DIAMOND.defaultInstance
++		be.getContainers().first().setItem(0, template)
++		val simulated = io.extractItem(0, 90, true)
++		helper.assertTrue(simulated.count == template.maxStackSize && template.count == 1, "Simulation changed the template")
++		val taken = io.extractItem(0, 3, false)
++		helper.assertTrue(taken.count == 3 && taken.item == Items.DIAMOND, "Wrong extracted stack")
++		taken.shrink(1)
++		helper.assertTrue(template.count == 1 && io.getStackInSlot(0).item == Items.DIAMOND, "Extraction damaged the template")
++		helper.assertTrue(io.extractItem(0, 3, false).count == 3, "Repeated extraction failed")
++		helper.succeed()
++	}
++}
+diff --git a/src/main/resources/data/excessive_utilities/structure/empty.nbt b/src/main/resources/data/excessive_utilities/structure/empty.nbt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a987d82f87a3233b74f0f04ab53a8163fbd7b17a
+GIT binary patch
+literal 100
+zcmV-q0Gt0GiwFq1n;L5Z|7C4(ba^grVsrrGVqoB8U@6Y5N@ZqXU;tqO80KW)NX;wB
+zEXhnQ<^uA8>e!NU@{_Y+JobXboYaz%R4|vBf!igqBrz<ts5mn}kAZ=|m;nG%bxRLh
+G0002NUMs8s
+
+literal 0
+HcmV?d00001
+

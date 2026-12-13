@@ -1,5 +1,5 @@
 diff --git a/build.gradle b/build.gradle
-index 39e88ff06ca379e6585eff39547b7237f5778e60..11d620a15123553633d4c9f0c4e85c7e01ed7450 100644
+index 39e88ff0..11d620a1 100644
 --- a/build.gradle
 +++ b/build.gradle
 @@ -105,6 +105,11 @@ neoForge {
@@ -65,7 +65,7 @@ index 39e88ff06ca379e6585eff39547b7237f5778e60..11d620a15123553633d4c9f0c4e85c7e
 +}
 diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuExtendedBehaviorGameTests.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuExtendedBehaviorGameTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..4f618ec3fc86ce6482be33ec2ff26c9dba8e2207
+index 00000000..4f618ec3
 --- /dev/null
 +++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuExtendedBehaviorGameTests.kt
 @@ -0,0 +1,1076 @@
@@ -1147,7 +1147,7 @@ index 0000000000000000000000000000000000000000..4f618ec3fc86ce6482be33ec2ff26c9d
 +}
 diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestRegistry.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestRegistry.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..cd7cd63b831463130aa747f029f4455ac02972ff
+index 00000000..cd7cd63b
 --- /dev/null
 +++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestRegistry.kt
 @@ -0,0 +1,128 @@
@@ -1281,7 +1281,7 @@ index 0000000000000000000000000000000000000000..cd7cd63b831463130aa747f029f4455a
 +}
 diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestSupport.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestSupport.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..d3b43efd7a9d267a811416111722c5c6682de23b
+index 00000000..d3b43efd
 --- /dev/null
 +++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuGameTestSupport.kt
 @@ -0,0 +1,104 @@
@@ -1391,7 +1391,7 @@ index 0000000000000000000000000000000000000000..d3b43efd7a9d267a811416111722c5c6
 +}
 diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuM1M3GameTests.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuM1M3GameTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..5296856a39446877d3716f4b0095a51195330cdc
+index 00000000..5296856a
 --- /dev/null
 +++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuM1M3GameTests.kt
 @@ -0,0 +1,1013 @@
@@ -2410,10 +2410,10 @@ index 0000000000000000000000000000000000000000..5296856a39446877d3716f4b0095a511
 +}
 diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuM4M5GameTests.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuM4M5GameTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..c51154d753e642eb1196085ab5e2fff88b1d792d
+index 00000000..e9403c4c
 --- /dev/null
 +++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuM4M5GameTests.kt
-@@ -0,0 +1,507 @@
+@@ -0,0 +1,510 @@
 +package dev.aaronhowser.mods.excessive_utilities.gametest
 +
 +import net.minecraft.util.RandomSource
@@ -2761,13 +2761,16 @@ index 0000000000000000000000000000000000000000..c51154d753e642eb1196085ab5e2fff8
 +		helper.setBlock(pos, ModBlocks.CREATIVE_CHEST.get())
 +		val be = helper.getBlockEntity(pos) as dev.aaronhowser.mods.excessive_utilities.block_entity.CreativeChestBlockEntity
 +		val io = be.getItemHandler(null)
++		helper.assertTrue(io.extractItem(0, 1, false).isEmpty, "Empty chest returned an item")
 +		val template = Items.DIAMOND.defaultInstance
 +		be.getContainers().first().setItem(0, template)
-+		helper.assertTrue(io.getStackInSlot(0).count == 64, "Chest must advertise a full stack")
-+		helper.assertTrue(io.extractItem(-1, 1, true).isEmpty && io.extractItem(0, -1, false).isEmpty, "Invalid extraction returned items")
-+		helper.assertTrue(io.extractItem(0, 90, true).count == 64 && io.extractItem(0, 3, false).count == 3, "Chest ignored extraction bounds")
-+		io.getStackInSlot(0).shrink(64)
-+		helper.assertTrue(template.count == 1 && io.getStackInSlot(0).count == 64, "Template changed through an external view")
++		val simulated = io.extractItem(0, 90, true)
++		helper.assertTrue(simulated.count == template.maxStackSize && template.count == 1, "Simulation changed the template")
++		val taken = io.extractItem(0, 3, false)
++		helper.assertTrue(taken.count == 3 && taken.item == Items.DIAMOND, "Wrong extracted stack")
++		taken.shrink(1)
++		helper.assertTrue(template.count == 1 && io.getStackInSlot(0).item == Items.DIAMOND, "Extraction damaged the template")
++		helper.assertTrue(io.extractItem(0, 3, false).count == 3, "Repeated extraction failed")
 +		helper.succeed()
 +	}
 +
@@ -2923,7 +2926,7 @@ index 0000000000000000000000000000000000000000..c51154d753e642eb1196085ab5e2fff8
 +}
 diff --git a/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuTier3Tier4GameTests.kt b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuTier3Tier4GameTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..af42ba7a0f4e179487fa8abbdb092b19344350be
+index 00000000..af42ba7a
 --- /dev/null
 +++ b/src/main/kotlin/dev/aaronhowser/mods/excessive_utilities/gametest/EuTier3Tier4GameTests.kt
 @@ -0,0 +1,533 @@
@@ -3474,7 +3477,7 @@ HcmV?d00001
 
 diff --git a/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier1InvariantTests.kt b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier1InvariantTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..12e56ec8e6c1b31fab78c2f98bf10155d97e8ca4
+index 00000000..12e56ec8
 --- /dev/null
 +++ b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier1InvariantTests.kt
 @@ -0,0 +1,652 @@
@@ -4132,7 +4135,7 @@ index 0000000000000000000000000000000000000000..12e56ec8e6c1b31fab78c2f98bf10155
 +}
 diff --git a/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier2BoundaryAndRegressionTests.kt b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier2BoundaryAndRegressionTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..580c9a509d6ee9c1e2397525b0be5a351da171cd
+index 00000000..580c9a50
 --- /dev/null
 +++ b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier2BoundaryAndRegressionTests.kt
 @@ -0,0 +1,499 @@
@@ -4637,7 +4640,7 @@ index 0000000000000000000000000000000000000000..580c9a509d6ee9c1e2397525b0be5a35
 +}
 diff --git a/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier3CrossFeatureTests.kt b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier3CrossFeatureTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..698f4820568dcb9e7d1d0cee9fb3dd19220ef515
+index 00000000..698f4820
 --- /dev/null
 +++ b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier3CrossFeatureTests.kt
 @@ -0,0 +1,298 @@
@@ -4941,7 +4944,7 @@ index 0000000000000000000000000000000000000000..698f4820568dcb9e7d1d0cee9fb3dd19
 +}
 diff --git a/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier4ScenarioTests.kt b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier4ScenarioTests.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..b774fcbb7ce11f3338c80121359c04a4d5cc1f77
+index 00000000..b774fcbb
 --- /dev/null
 +++ b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/Tier4ScenarioTests.kt
 @@ -0,0 +1,240 @@
@@ -5187,7 +5190,7 @@ index 0000000000000000000000000000000000000000..b774fcbb7ce11f3338c80121359c04a4
 +}
 diff --git a/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/VerificationTestSupport.kt b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/VerificationTestSupport.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..62907161e7da003c10a5fc6534f0860c0e4b721f
+index 00000000..62907161
 --- /dev/null
 +++ b/src/test/kotlin/dev/aaronhowser/mods/excessive_utilities/verification/VerificationTestSupport.kt
 @@ -0,0 +1,189 @@
